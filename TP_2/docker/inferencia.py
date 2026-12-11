@@ -24,7 +24,7 @@ CARPETA = Path(__file__).resolve().parent
 ARCHIVO_PREPROCESAMIENTO = CARPETA / "preprocesamiento.joblib"
 ARCHIVO_MODELO = CARPETA / "modelo.keras"
 
-UMBRAL = 0.5
+UMBRAL = 0.2625
 
 COLUMNAS_REQUERIDAS = [
     "Date", "Location", "MinTemp", "MaxTemp", "Rainfall", "Evaporation", "Sunshine",
