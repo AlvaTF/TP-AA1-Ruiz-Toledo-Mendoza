@@ -8,7 +8,7 @@ Esta carpeta contiene lo necesario para predecir si lloverá al día siguiente (
 |---|---|
 | `inferencia.py` | Script que preprocesa los datos nuevos y genera las predicciones |
 | `requirements.txt` | Librerías necesarias para la inferencia, con las mismas versiones usadas en el entrenamiento |
-| `preprocesamiento.joblib` | Imputers KNN y scalers por estado, scaler final, mapeos (estado, dirección del viento, coordenadas) y orden de columnas |
+| `preprocesamiento.joblib` | Imputer KNN y su scaler, scaler final, mapeos (dirección del viento, coordenadas) y orden de columnas |
 | `modelo.keras` | Red neuronal optimizada, entrenada en el notebook |
 | `Dockerfile` | Instrucciones para construir la imagen |
 | `ejemplo.csv` | Archivo de ejemplo con 10 días para probar la inferencia |
@@ -61,7 +61,7 @@ Para predecir otros datos, se copia el archivo CSV en esta carpeta y se cambia `
 
 `Date, Location, MinTemp, MaxTemp, Rainfall, Evaporation, Sunshine, WindGustDir, WindGustSpeed, WindDir9am, WindDir3pm, WindSpeed9am, WindSpeed3pm, Humidity9am, Humidity3pm, Pressure9am, Pressure3pm, Cloud9am, Cloud3pm, Temp9am, Temp3pm, RainToday`
 
-- Puede tener valores faltantes: se imputan con los mismos imputers KNN por estado que se ajustaron en el entrenamiento.
+- Puede tener valores faltantes: se imputan con el imputer KNN global y su scaler, ajustados en el entrenamiento.
 - Si falta `RainToday`, se deduce de `Rainfall` (`Yes` si se registraron más de 1 mm).
 - `Location` debe ser una de las 49 estaciones del dataset original. Si aparece otra, el script termina con un mensaje de error.
 - Si el archivo tiene otras columnas (por ejemplo `RainTomorrow`), se ignoran para la predicción y se conservan en la salida.

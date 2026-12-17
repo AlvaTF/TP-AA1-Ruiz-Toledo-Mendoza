@@ -40,7 +40,7 @@ def validar_entrada(df, prep):
     if faltantes:
         sys.exit(f"Error: faltan columnas en el archivo de entrada: {faltantes}")
 
-    desconocidas = sorted(set(df["Location"]) - set(prep["state_map"]))
+    desconocidas = sorted(set(df["Location"]) - set(prep["location_coords"]))
     if desconocidas:
         sys.exit(f"Error: ubicaciones que el modelo no conoce: {desconocidas}")
 
@@ -52,6 +52,10 @@ def preprocesar(df_crudo, prep):
     columnas_knn = prep["columnas_knn"]
     columnas_log = prep["columnas_log"]
     num_cols = prep["num_cols"]
+
+    # Coordenadas de la ubicación
+    df["Lat"] = df["Location"].map(lambda x: prep["location_coords"][x][0])
+    df["Lon"] = df["Location"].map(lambda x: prep["location_coords"][x][1])
 
     # Mes en forma cíclica
     mes = pd.to_datetime(df["Date"]).dt.month
@@ -67,33 +71,31 @@ def preprocesar(df_crudo, prep):
     # Cloud = 9 significa cielo no visible: se trata como faltante
     df[["Cloud9am", "Cloud3pm"]] = df[["Cloud9am", "Cloud3pm"]].replace(9, np.nan)
 
-    # Imputación KNN por estado, con los scalers e imputers ajustados en train
-    df["State"] = df["Location"].map(prep["state_map"])
+    # Imputación KNN global
     df[columnas_knn] = df[columnas_knn].astype(float)
     datos_knn = df[columnas_knn].copy()
+    faltantes = datos_knn.isna()
     datos_knn[columnas_log] = np.log1p(datos_knn[columnas_log])
 
-    for state in df["State"].unique():
-        mask = df["State"] == state
-        scaler = prep["scalers"][state]
-        imputer = prep["imputers"][state]
+    escalado = prep["scaler_knn"].transform(datos_knn)
+    imputado = prep["imputer_knn"].transform(escalado)
+    imputado = pd.DataFrame(
+        prep["scaler_knn"].inverse_transform(imputado),
+        columns=columnas_knn,
+        index=datos_knn.index,
+    )
+    imputado[columnas_log] = np.expm1(imputado[columnas_log])
+    df[columnas_knn] = df[columnas_knn].where(~faltantes, imputado)
 
-        escalado = scaler.transform(datos_knn.loc[mask, columnas_knn])
-        imputado = imputer.transform(escalado)
-        imputado = pd.DataFrame(scaler.inverse_transform(imputado),
-                                columns=columnas_knn, index=datos_knn.index[mask])
-        imputado[columnas_log] = np.expm1(imputado[columnas_log])
-
-        # Solo se completan los valores faltantes
-        df.loc[mask, columnas_knn] = df.loc[mask, columnas_knn].fillna(imputado)
+    # Normalización de direcciones
+    for col in ["WindGustDir", "WindDir9am", "WindDir3pm"]:
+        norma = np.sqrt(df[f"{col}_sin"]**2 + df[f"{col}_cos"]**2).replace(0, 1)
+        df[f"{col}_sin"] = df[f"{col}_sin"] / norma
+        df[f"{col}_cos"] = df[f"{col}_cos"] / norma
 
     # RainToday: si falta, se deduce de Rainfall (llueve si se registró más de 1 mm)
     rain_today = df["RainToday"].map({"Yes": 1, "No": 0})
     df["RainToday"] = rain_today.fillna((df["Rainfall"] > 1).astype(int))
-
-    # Coordenadas de la ubicación
-    df["Lat"] = df["Location"].map(lambda x: prep["location_coords"][x][0])
-    df["Lon"] = df["Location"].map(lambda x: prep["location_coords"][x][1])
 
     # Mismo orden de columnas que en el entrenamiento
     X = df[prep["columnas_modelo"]].copy()
